@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireSession } from "@/lib/auth";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api";
 import { addMonths } from "@/lib/constants";
+import { loadMaintenanceControl } from "@/lib/maintenance-control";
 
 /** Laptops que siguen en seguimiento de ciclo de vida (no inactivas ni baja) */
 const LIFECYCLE_STATUSES = ["Activo", "Stock", "Reparacion"] as const;
@@ -10,6 +11,10 @@ export async function GET(request: Request) {
   try {
     await requireSession();
     const { searchParams } = new URL(request.url);
+    if (searchParams.get("control") === "1") {
+      return jsonOk(await loadMaintenanceControl());
+    }
+
     const lifecycle = searchParams.get("lifecycle") === "1";
 
     const now = new Date();
@@ -159,6 +164,63 @@ export async function POST(request: Request) {
       });
 
       return jsonOk({ asset: updated });
+    }
+
+    if (action === "schedule") {
+      const assetId = String(body.assetId || "");
+      const rawDate = String(body.scheduledDate || "");
+      if (!assetId || !/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+        return jsonError("Indica el equipo y una fecha válida");
+      }
+      const scheduledDate = new Date(`${rawDate}T12:00:00-06:00`);
+      if (Number.isNaN(scheduledDate.getTime())) {
+        return jsonError("La fecha no es válida");
+      }
+
+      const asset = await prisma.asset.findUnique({
+        where: { id: assetId },
+        include: {
+          assignments: { where: { unassignedAt: null }, take: 1 },
+        },
+      });
+      if (!asset) return jsonError("Equipo no encontrado", 404);
+      if (asset.category !== "Laptop") {
+        return jsonError("Solo aplica a laptops", 400);
+      }
+      if (asset.status !== "Activo" && asset.status !== "Reparacion") {
+        return jsonError("Solo se programa mantenimiento de laptops asignadas", 400);
+      }
+      if (asset.assignments.length === 0) {
+        return jsonError("La laptop no tiene usuario asignado", 400);
+      }
+
+      const open = await prisma.maintenance.findFirst({
+        where: { assetId, completedDate: null },
+        orderBy: { scheduledDate: "asc" },
+      });
+      const maintenance = open
+        ? await prisma.maintenance.update({
+            where: { id: open.id },
+            data: { scheduledDate, status: "Pendiente" },
+          })
+        : await prisma.maintenance.create({
+            data: {
+              assetId,
+              scheduledDate,
+              status: "Pendiente",
+              notes: "Fecha de mantenimiento asignada",
+            },
+          });
+
+      await prisma.activityLog.create({
+        data: {
+          assetId,
+          action: "Mantenimiento",
+          details: `Fecha de mantenimiento de ${asset.name} asignada para ${rawDate}`,
+        },
+      });
+
+      return jsonOk({ maintenance });
     }
 
     const id = String(body.id || "");

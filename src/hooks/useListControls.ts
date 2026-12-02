@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { matchesSearchQuery } from "@/lib/asset-search";
+import { useOptionalPageSearch } from "@/components/PageSearch";
 
 export type ListViewMode = "grid" | "list";
 export type SortDir = "asc" | "desc";
@@ -67,7 +68,10 @@ export function useListControls<T>(
     (sortFields ? Object.keys(sortFields)[0] : undefined);
   const defaultSortDir = options.defaultSortDir ?? "asc";
 
-  const [query, setQuery] = useState("");
+  const pageSearch = useOptionalPageSearch();
+  const [localQuery, setLocalQuery] = useState("");
+  const query = pageSearch?.query ?? localQuery;
+  const setQuery = pageSearch?.setQuery ?? setLocalQuery;
   const [view, setViewState] = useState<ListViewMode>(defaultView);
   const [page, setPageState] = useState(1);
 

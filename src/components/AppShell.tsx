@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import type { SessionUser } from "@/lib/auth";
 import { Sidebar } from "@/components/Sidebar";
+import { PageSearchProvider, WorkspaceSearch } from "@/components/PageSearch";
 import { TopSearch } from "@/components/TopSearch";
 import { LogoutButton } from "@/components/LogoutButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -63,12 +64,15 @@ export function AppShell({
     ["/stock", "Stock"],
     ["/tablero", "Tablero"],
     ["/asignaciones", "Asignaciones"],
+    ["/ciclo-vida", "Ciclo"],
+    ["/mantenimiento", "Mantenimiento"],
     ["/empleados", "Usuarios"],
     ["/puestos", "Puestos"],
     ...(user.role === "ADMIN" ? [["/usuarios", "Accesos"] as const] : []),
   ] as const;
 
   return (
+    <PageSearchProvider>
     <div className="min-h-screen">
       <aside
         className={cn(
@@ -88,7 +92,7 @@ export function AppShell({
         )}
       >
         <header className="sticky top-0 z-30 border-b border-black/10 bg-[var(--header)] text-[var(--header-text)] shadow-[var(--shadow)]">
-          <div className="flex items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-4">
+          <div className="flex items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4">
             <div className="flex min-w-0 items-center gap-2">
               <Button
                 type="button"
@@ -120,6 +124,9 @@ export function AppShell({
                 )}
               </div>
             </div>
+            <div className="hidden min-w-0 flex-1 md:block">
+              <WorkspaceSearch />
+            </div>
             <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
               <div className="mr-1 hidden text-right md:block">
                 <p className="text-sm font-semibold leading-tight">{user.name}</p>
@@ -131,6 +138,9 @@ export function AppShell({
               <ThemeToggle />
               <LogoutButton />
             </div>
+          </div>
+          <div className="border-t border-white/10 px-3 py-2 md:hidden">
+            <WorkspaceSearch />
           </div>
           <nav
             className="flex gap-1.5 overflow-x-auto border-t border-white/10 px-3 py-2 [-ms-overflow-style:none] [scrollbar-width:none] xl:hidden [&::-webkit-scrollbar]:hidden"
@@ -152,5 +162,6 @@ export function AppShell({
         </main>
       </div>
     </div>
+    </PageSearchProvider>
   );
 }

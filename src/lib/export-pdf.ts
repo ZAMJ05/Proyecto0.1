@@ -97,6 +97,22 @@ export type ExportPayload = {
       renewalDate: string;
       status: string;
     }>;
+    lifecycle?: Array<{
+      name: string;
+      serial: string;
+      inventory: string;
+      brand: string;
+      model: string;
+      status: string;
+      assignedTo: string;
+      purchaseDate: string;
+      renewalDate: string;
+      days: string;
+      cycle: string;
+      nextMaintenance: string;
+      maintenanceStatus: string;
+      maintenanceNotes: string;
+    }>;
   };
 };
 
@@ -679,33 +695,32 @@ export function buildExportPdf(data: ExportPayload) {
     exportedAt
   );
 
+  const lifecycle = data.tables.lifecycle || [];
   sectionTable(
     doc,
-    "Renovaciones de laptops (90 días)",
-    `${data.tables.renewals.length} próximas o vencidas`,
-    ["Equipo", "Serial", "Asignado a", "Fecha renovación", "Estado"],
-    data.tables.renewals.map((r) => [
-      r.name,
-      r.serialNumber,
-      r.assignedTo || "—",
-      r.renewalDate,
-      r.status,
-    ]),
-    exportedAt
-  );
-
-  sectionTable(
-    doc,
-    "Mantenimientos pendientes",
-    `${data.tables.maintenances.length} abiertos`,
-    ["Equipo", "Categoría", "Serial", "Programado", "Estado", "Notas"],
-    data.tables.maintenances.map((m) => [
-      m.asset,
-      m.category,
-      m.serialNumber,
-      m.scheduledDate,
-      m.status,
-      m.notes || "—",
+    "Mantenimiento y ciclo de vida",
+    `${lifecycle.length} laptops actualizadas al generar el reporte`,
+    [
+      "Equipo",
+      "Serie",
+      "Estado",
+      "Asignado a",
+      "Renovación",
+      "Días",
+      "Ciclo",
+      "Mantenimiento",
+      "Situación",
+    ],
+    lifecycle.map((row) => [
+      row.name,
+      row.serial,
+      row.status,
+      row.assignedTo || "—",
+      row.renewalDate || "—",
+      row.days || "—",
+      row.cycle,
+      row.nextMaintenance || "—",
+      row.maintenanceStatus,
     ]),
     exportedAt
   );

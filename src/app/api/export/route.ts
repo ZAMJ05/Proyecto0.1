@@ -3,6 +3,7 @@ import { requireSession } from "@/lib/auth";
 import { handleApiError } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import { isAvailableForAssignment } from "@/lib/available";
+import { loadLifecycleReport } from "@/lib/pending-report";
 
 function csvEscape(value: unknown) {
   return `"${String(value ?? "").replace(/"/g, '""')}"`;
@@ -227,6 +228,8 @@ export async function GET(request: Request) {
         status: a.status,
       }));
 
+    const lifecycleRows = await loadLifecycleReport();
+
     if (format === "csv") {
       const parts: string[] = [
         tableToCsv(
@@ -385,26 +388,38 @@ export async function GET(request: Request) {
           ])
         ),
         tableToCsv(
-          "RENOVACIONES LAPTOPS (90 DIAS)",
-          ["Equipo", "Serial", "AsignadoA", "FechaRenovacion", "Estado"],
-          renewalRows.map((r) => [
-            r.name,
-            r.serialNumber,
-            r.assignedTo,
-            r.renewalDate,
-            r.status,
-          ])
-        ),
-        tableToCsv(
-          "MANTENIMIENTOS PENDIENTES",
-          ["Equipo", "Categoria", "Serial", "Programado", "Estado", "Notas"],
-          maintenanceRows.map((m) => [
-            m.asset,
-            m.category,
-            m.serialNumber,
-            m.scheduledDate,
-            m.status,
-            m.notes,
+          "MANTENIMIENTO Y CICLO DE VIDA",
+          [
+            "Equipo",
+            "Serial",
+            "Inventario",
+            "Marca",
+            "Modelo",
+            "Estado",
+            "AsignadoA",
+            "Compra",
+            "Renovacion",
+            "Dias",
+            "Ciclo",
+            "ProximoMantenimiento",
+            "EstadoMantenimiento",
+            "NotasMantenimiento",
+          ],
+          lifecycleRows.map((row) => [
+            row.name,
+            row.serial,
+            row.inventory,
+            row.brand,
+            row.model,
+            row.status,
+            row.assignedTo,
+            row.purchaseDate,
+            row.renewalDate,
+            row.days,
+            row.cycle,
+            row.nextMaintenance,
+            row.maintenanceStatus,
+            row.maintenanceNotes,
           ])
         ),
       ];
@@ -446,6 +461,7 @@ export async function GET(request: Request) {
         assignments: assignmentRows,
         maintenances: maintenanceRows,
         renewals: renewalRows,
+        lifecycle: lifecycleRows,
       },
     });
   } catch (error) {

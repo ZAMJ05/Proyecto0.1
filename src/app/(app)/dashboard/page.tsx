@@ -313,10 +313,10 @@ export default function DashboardPage() {
       key: "maint",
       label: "Mantenimiento",
       value: data.cards.maintenancesDue,
-      href: "/ciclo-vida",
+      href: "/mantenimiento",
       icon: Wrench,
       tone: "warn" as const,
-      hint: "Pendiente en laptops",
+      hint: "Laptops asignadas con mantenimiento dentro de un mes",
     },
     {
       key: "unassigned",
@@ -748,8 +748,8 @@ export default function DashboardPage() {
           },
           {
             label: "Ciclo de vida",
-            value: data.cards.renewalsDue + data.cards.maintenancesDue,
-            desc: "Renovaciones + mantenimientos",
+            value: data.cards.renewalsDue,
+            desc: "Renovaciones de laptops",
             href: "/ciclo-vida",
             icon: RefreshCw,
             stagger: "stagger-2",

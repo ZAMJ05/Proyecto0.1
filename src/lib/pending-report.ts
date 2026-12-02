@@ -401,11 +401,224 @@ function addLaptopSheet(
   styleSheet(sheet, 5);
 }
 
+const LIFECYCLE_TRACKED = ["Activo", "Stock", "Reparacion", "Inactivo"] as const;
+
+export type LifecycleLine = {
+  name: string;
+  serial: string;
+  inventory: string;
+  brand: string;
+  model: string;
+  status: string;
+  assignedTo: string;
+  purchaseDate: string;
+  renewalDate: string;
+  days: string;
+  cycle: string;
+  nextMaintenance: string;
+  maintenanceStatus: string;
+  maintenanceNotes: string;
+};
+
+function daysUntil(date: Date, now: Date) {
+  return Math.ceil((date.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+}
+
+function cycleOf(status: string, renewal: Date | null, now: Date) {
+  if (status === "Inactivo" || status === "Baja") {
+    return {
+      cycle: "Fuera de ciclo",
+      days: renewal ? String(daysUntil(renewal, now)) : "",
+    };
+  }
+  if (!renewal) return { cycle: "Sin fecha", days: "" };
+  const days = daysUntil(renewal, now);
+  if (days < 0) return { cycle: "Vencido", days: String(days) };
+  if (days <= 90) return { cycle: "Por renovar", days: String(days) };
+  return { cycle: "Vigente", days: String(days) };
+}
+
+const CYCLE_RANK: Record<string, number> = {
+  Vencido: 0,
+  "Por renovar": 1,
+  Vigente: 2,
+  "Sin fecha": 3,
+  "Fuera de ciclo": 4,
+};
+
+export async function loadLifecycleReport(): Promise<LifecycleLine[]> {
+  const now = new Date();
+  const assets = await prisma.asset.findMany({
+    where: {
+      category: "Laptop",
+      status: { in: [...LIFECYCLE_TRACKED] },
+    },
+    include: {
+      assignments: {
+        where: { unassignedAt: null },
+        include: { employee: true },
+      },
+      maintenances: {
+        where: { completedDate: null },
+        orderBy: { scheduledDate: "asc" },
+        take: 1,
+      },
+    },
+  });
+
+  const lines = assets.map((asset) => {
+    const cycle = cycleOf(asset.status, asset.renewalDate, now);
+    const next = asset.maintenances[0];
+    return {
+      name: asset.name,
+      serial: asset.serialNumber,
+      inventory: asset.inventoryNumber,
+      brand: asset.brand,
+      model: asset.model,
+      status: asset.status,
+      assignedTo: asset.assignments[0]?.employee.name || "",
+      purchaseDate: formatWhen(asset.purchaseDate),
+      renewalDate: formatWhen(asset.renewalDate),
+      days: cycle.days,
+      cycle: cycle.cycle,
+      nextMaintenance: next ? formatWhen(next.scheduledDate) : "",
+      maintenanceStatus: next?.status || "Sin pendiente",
+      maintenanceNotes: next?.notes || "",
+      rank: CYCLE_RANK[cycle.cycle] ?? 9,
+      renewalTime: asset.renewalDate?.getTime() ?? Number.MAX_SAFE_INTEGER,
+    };
+  });
+
+  lines.sort(
+    (a, b) =>
+      a.rank - b.rank ||
+      a.renewalTime - b.renewalTime ||
+      a.serial.localeCompare(b.serial)
+  );
+
+  return lines.map(({ rank: _rank, renewalTime: _renewalTime, ...line }) => line);
+}
+
+async function addGeneralSheet(workbook: ExcelJS.Workbook) {
+  const assets = await prisma.asset.findMany({
+    orderBy: [{ category: "asc" }, { name: "asc" }, { serialNumber: "asc" }],
+    include: {
+      assignments: {
+        where: { unassignedAt: null },
+        include: { employee: true },
+      },
+    },
+  });
+  const headers = [
+    "No.",
+    "Nombre",
+    "Categoría",
+    "Marca",
+    "Modelo",
+    "Número de serie",
+    "No. inventario",
+    "Estado",
+    "Fecha de compra",
+    "Fecha de renovación",
+    "AnyDesk",
+    "Asignado a",
+    "Notas",
+  ];
+  const sheet = workbook.addWorksheet("Inventario general");
+  writeIntro(
+    sheet,
+    "Inventario general",
+    "Todos los equipos registrados al momento de generar el reporte, con estado y usuario actual.",
+    headers.length
+  );
+  sheet.addRow([]);
+  sheet.addRow(headers);
+  if (!assets.length) sheet.addRow(["Sin equipos registrados."]);
+  assets.forEach((asset, index) => {
+    sheet.addRow([
+      index + 1,
+      asset.name,
+      asset.category === "AccesPoint" ? "Access Point" : asset.category,
+      asset.brand,
+      asset.model,
+      asset.serialNumber,
+      asset.inventoryNumber,
+      asset.status,
+      formatWhen(asset.purchaseDate),
+      asset.category === "Laptop" ? formatWhen(asset.renewalDate) : "",
+      asset.category === "Laptop" ? asset.anydesk || "" : "",
+      asset.assignments[0]?.employee.name || "",
+      asset.notes || "",
+    ]);
+  });
+  sheet.columns = headers.map((header, index) => ({
+    width: index === 0 ? 6 : index === 12 ? 36 : header.length > 16 ? 22 : 18,
+  }));
+  styleSheet(sheet, 5);
+}
+
+function addLifecycleSheet(workbook: ExcelJS.Workbook, rows: LifecycleLine[]) {
+  const headers = [
+    "No.",
+    "Equipo",
+    "Número de serie",
+    "No. inventario",
+    "Marca",
+    "Modelo",
+    "Estado",
+    "Asignado a",
+    "Fecha de compra",
+    "Fecha de renovación",
+    "Días",
+    "Ciclo de vida",
+    "Próximo mantenimiento",
+    "Estado mantenimiento",
+    "Notas mantenimiento",
+  ];
+  const sheet = workbook.addWorksheet("Mantenimiento y ciclo de vida");
+  writeIntro(
+    sheet,
+    "Mantenimiento y ciclo de vida",
+    "Laptops actualizadas al generar el reporte. Vigente, por renovar o vencido aplica a Activo, Stock y Reparación. Las inactivas quedan fuera de ciclo. El mantenimiento es el próximo pendiente.",
+    headers.length
+  );
+  sheet.addRow([]);
+  sheet.addRow(headers);
+  if (!rows.length) sheet.addRow(["No hay laptops en seguimiento."]);
+  rows.forEach((row, index) => {
+    sheet.addRow([
+      index + 1,
+      row.name,
+      row.serial,
+      row.inventory,
+      row.brand,
+      row.model,
+      row.status,
+      row.assignedTo,
+      row.purchaseDate,
+      row.renewalDate,
+      row.days,
+      row.cycle,
+      row.nextMaintenance,
+      row.maintenanceStatus,
+      row.maintenanceNotes,
+    ]);
+  });
+  sheet.columns = headers.map((header, index) => ({
+    width: index === 0 ? 6 : index === 14 ? 36 : header.length > 16 ? 22 : 18,
+  }));
+  styleSheet(sheet, 5);
+}
+
 export async function buildPendingWorkbook() {
   const { stored, pending, peripherals } = await loadPendingReport();
+  const lifecycle = await loadLifecycleReport();
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "AssetDesk";
   workbook.created = new Date();
+
+  await addGeneralSheet(workbook);
+  addLifecycleSheet(workbook, lifecycle);
 
   addLaptopSheet(
     workbook,
@@ -491,5 +704,5 @@ export function pendingReportFilename(date = new Date()) {
     month: "2-digit",
     day: "2-digit",
   }).format(date);
-  return `assetdesk-por-asignar-${parts}.xlsx`;
+  return `assetdesk-reporte-${parts}.xlsx`;
 }

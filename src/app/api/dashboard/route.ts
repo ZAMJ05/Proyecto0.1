@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/auth";
 import { handleApiError, jsonOk } from "@/lib/api";
 import { availableForAssignmentWhere } from "@/lib/available";
+import { endOfMaintenancePendingWindow } from "@/lib/maintenance-control";
 
 export async function GET() {
   try {
@@ -77,7 +78,6 @@ export async function GET() {
 
     const disabled = inactive;
 
-    const now = new Date();
     const in90 = new Date();
     in90.setDate(in90.getDate() + 90);
 
@@ -91,12 +91,12 @@ export async function GET() {
 
     const maintenancesDue = await prisma.maintenance.count({
       where: {
-        status: { in: ["Pendiente", "Próximo"] },
-        scheduledDate: { lte: in90 },
         completedDate: null,
+        scheduledDate: { lte: endOfMaintenancePendingWindow() },
         asset: {
           category: "Laptop",
-          status: { in: ["Activo", "Stock", "Reparacion"] },
+          status: { in: ["Activo", "Reparacion"] },
+          assignments: { some: { unassignedAt: null } },
         },
       },
     });

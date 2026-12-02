@@ -46,7 +46,7 @@ export function TopSearch() {
         day: "2-digit",
       }).format(new Date());
       a.href = url;
-      a.download = `assetdesk-por-asignar-${stamp}.xlsx`;
+      a.download = `assetdesk-reporte-${stamp}.xlsx`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (e) {
@@ -91,7 +91,7 @@ export function TopSearch() {
         variant="secondary"
         onClick={exportPendingExcel}
         disabled={!!exporting}
-        title="Excel: laptops almacenadas, laptops por asignar, monitores y teléfonos"
+        title="Excel: inventario general y hoja de mantenimiento y ciclo de vida"
         className={btn}
       >
         <FileSpreadsheet className="h-3.5 w-3.5" />

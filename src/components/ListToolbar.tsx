@@ -6,9 +6,8 @@ import {
   List,
   ChevronLeft,
   ChevronRight,
-  Search,
 } from "lucide-react";
-import { Button, Input } from "./ui";
+import { Button } from "./ui";
 import type { ListViewMode } from "@/hooks/useListControls";
 import { LIST_PAGE_SIZE } from "@/hooks/useListControls";
 import { cn } from "@/lib/utils";
@@ -128,12 +127,10 @@ export function ListToolbar({
   showingFrom,
   showingTo,
   total,
-  namePlaceholder = "Buscar por nombre, marca, modelo, serie, inventario o usuario...",
-  showSearch = true,
   extra,
 }: {
-  name: string;
-  onNameChange: (value: string) => void;
+  name?: string;
+  onNameChange?: (value: string) => void;
   view: ListViewMode;
   onViewChange: (view: ListViewMode) => void;
   page?: number;
@@ -143,7 +140,6 @@ export function ListToolbar({
   showingTo: number;
   total: number;
   namePlaceholder?: string;
-  /** Si false, no muestra la barra de búsqueda (útil cuando hay una sola barra compartida). */
   showSearch?: boolean;
   sortOptions?: Array<{ key: string; label: string }>;
   sortKey?: string;
@@ -151,23 +147,13 @@ export function ListToolbar({
   onSortChange?: (key: string, dir: "asc" | "desc") => void;
   extra?: ReactNode;
 }) {
+  void name;
+  void onNameChange;
   return (
     <div className="mb-3">
       <div className="list-toolbar">
-        <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center">
-          {showSearch ? (
-            <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
-              <Input
-                value={name}
-                onChange={(e) => onNameChange(e.target.value)}
-                placeholder={namePlaceholder}
-                aria-label="Buscar"
-                className="min-h-10 pl-10 text-[15px]"
-              />
-            </div>
-          ) : null}
-          {extra ? <div className="toolbar-extras">{extra}</div> : null}
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          {extra ? <div className="toolbar-extras sm:min-w-0 sm:flex-1">{extra}</div> : null}
           <div className="flex flex-wrap items-center justify-between gap-2 xl:justify-end">
             <p className="shrink-0 text-xs text-[var(--muted)] sm:text-sm">
               {total === 0 ? (
